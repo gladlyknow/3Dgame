@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#a8e4f4" />
     <meta name="description" content="Tire Town School 第一章互动 3D 学习 Demo" />
-    <link rel="preload" as="image" href="/campus.webp" />
+    <link rel="preload" as="image" href="/morning.webp" />
+    <link rel="preload" as="font" type="font/ttf" href="/school.ttf" crossorigin />
     <title>Tire Town School · 我的第一所学校</title>
   </head>
   <body>
@@ -16,7 +17,7 @@
         <section class="objective-card" aria-live="polite">
           <span id="chapterLabel" class="chapter-label">FIRST DAY · 01 / 06</span>
           <div class="objective-row">
-            <span id="directionArrow" class="direction-arrow" aria-hidden="true">↑</span>
+            <span id="directionArrow" class="direction-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M12 1 22 21 12 17 2 21Z"/></svg></span>
             <div>
               <strong id="objectiveEnglish">Drive to school</strong>
               <small id="objectiveChinese">沿着蓝色道路前往学校</small>
@@ -61,18 +62,20 @@
       </div>
 
       <section id="introScreen" class="intro-screen">
-        <div class="intro-shade"></div>
+        <button type="button" id="menuSound" class="icon-button" aria-label="关闭声音">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4Z"/><path class="sound-wave" d="M16 8.5c1.7 1.7 1.7 5.3 0 7M18.5 6c3.2 3.2 3.2 8.8 0 12"/></svg>
+        </button>
         <article class="intro-card">
-          <header class="race-brand"><i></i>TIRE TOWN SCHOOL<i></i></header>
+          <div class="cover-title"><header class="race-brand"><i></i>TIRE TOWN SCHOOL<i></i></header>
           <h1><span>小车</span><em>上学记</em></h1>
-          <p class="route-name">第一章　·　我的第一所学校</p>
+          <p class="route-name"><b>第一章</b>我的第一所学校</p></div>
           <fieldset><legend>选择年龄</legend>
             <label><input type="radio" name="age" checked><span>3–5 岁<small>自动领路</small></span></label>
             <label><input type="radio" name="age"><span>6–8 岁<small>慢速驾驶</small></span></label>
             <label><input type="radio" name="age"><span>9–10 岁<small>自主探索</small></span></label>
           </fieldset>
           <button id="startButton" class="primary-button" type="button">
-            <span><b>开始冒险</b></span><i>»</i>
+            <span><b>开始冒险</b></span><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4Q5 1 8 2.5L21 10Q24 12 21 14L8 21.5Q5 23 5 20Z"/></svg>
           </button>
           <button id="resumeStory" hidden></button>
         </article>

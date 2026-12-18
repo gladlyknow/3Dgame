@@ -29,9 +29,14 @@ function wheel(x: number, z: number, radius = 0.66): THREE.Mesh {
   wheelMesh.position.set(x, radius, z);
   wheelMesh.castShadow = true;
 
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.38, radius * 0.38, 0.44, 20), material(0xf7d37c, 0.62));
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, 0.44, 20), material(0xffefd0, 0.62));
   hub.geometry.rotateZ(Math.PI / 2);
-  wheelMesh.add(hub);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(radius*.3,radius*.3,.49,24),material(0xf24b34,.36));
+  cap.geometry.rotateZ(Math.PI/2);
+  const tire = new THREE.Mesh(new THREE.TorusGeometry(radius*.78,radius*.22,10,32),material(0x272033));
+  tire.rotation.y = Math.PI/2;
+  tire.position.x = Math.sign(x)*.12;
+  wheelMesh.add(hub,cap,tire);
   return wheelMesh;
 }
 
@@ -69,76 +74,86 @@ function addFace(group: THREE.Group, y: number, z: number, scale = 1): Pick<Vehi
 export function createEddy(): VehicleRig {
   const group = new THREE.Group();
   group.name = 'Eddy';
-
-  const chassis = roundedMesh([2.9, 0.72, 3.8], 0x247fb3, 0.26);
-  chassis.position.y = 0.88;
-  group.add(chassis);
-
-  const cab = roundedMesh([2.62, 2.18, 2.05], 0x32a9e0, 0.44, 6);
-  cab.position.set(0, 2.05, 1.03);
-  group.add(cab);
-
-  const roof = roundedMesh([2.38, 0.28, 1.72], 0x79d6f0, 0.14);
-  roof.position.set(0, 3.22, 0.95);
-  group.add(roof);
-
-  const windowMaterial = material(0x90dce9, 0.24, 0.03);
-  const windscreen = new THREE.Mesh(new RoundedBoxGeometry(1.72, 0.7, 0.08, 5, 0.15), windowMaterial);
-  windscreen.position.set(0, 2.58, 2.07);
-  group.add(windscreen);
-
-  const bed = roundedMesh([2.72, 1.26, 2.26], 0x0755d0, 0.25, 5);
-  bed.position.set(0, 1.82, -1.32);
-  bed.rotation.x = -0.08;
-  group.add(bed);
-  const beacon = new THREE.Mesh(new THREE.CapsuleGeometry(.22,.14,6,18),
-    new THREE.MeshStandardMaterial({color:0xff891c,emissive:0xd44000,roughness:.22}));
-  beacon.position.set(0,3.52,.85);
-  group.add(beacon);
-  const rear = roundedMesh([2.72,.31,.44],0xffad1c,.13);
-  rear.position.set(0,.8,-2.36);
-  group.add(rear);
-  for (const side of [-1,1]) {
-    const mirror = roundedMesh([.34,.62,.36],0x143054,.14);
-    mirror.position.set(side*1.42,2.36,1.37);
-    group.add(mirror);
-    const tail = roundedMesh([.44,.27,.14],0xff3227,.09);
-    tail.position.set(side*.96,1.33,-2.51);
-    group.add(tail);
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(.22,16,12),material(0xffeb98,.2));
-    lamp.position.set(side*.98,1.39,2.01);
-    group.add(lamp);
+  const body = new THREE.Group();
+  body.name = 'Suspension';
+  group.add(body);
+  const red = 0xef252a, cream = 0xffedc8, glass = 0x94e2f7;
+  function part(x:number,y:number,z:number,w:number,h:number,d:number,r:number,color:number) {
+    const m = roundedMesh([w,h,d],color,r,4);
+    m.position.set(x,y,z);
+    (m.material as THREE.MeshStandardMaterial).roughness = .35;
+    body.add(m);
+    return m;
   }
-  for (let i=-2;i<=2;i++) {
-    const rib = roundedMesh([.14,.89,.13],0x197fde,.05);
-    rib.position.set(i*.48,.02,-1.14);
-    bed.add(rib);
+  part(0,1.09,0,2.96,1.42,4.25,.64,red);
+  part(0,2.04,-.29,2.56,1.93,2.94,.69,red);
+  part(0,2.31,1.075,2.23,1.14,.34,.17,glass).rotation.x = -.13;
+  part(0,2.28,-1.65,2.1,.93,.29,.14,0x38799e);
+  part(0,1.55,1.53,2.29,.6,1.32,.29,red);
+  for (const sign of [-1,1]) {
+    part(0,.79,sign*2.04,2.78,.33,.41,.16,cream);
+    part(sign*1.2,2.26,-.28,.24,.9,1.92,.12,0x418eb5);
+    part(sign*1.3,2.27,-.5,.09,1,.14,.04,red);
+    part(sign*1.46,2.04,.87,.46,.35,.43,.17,red);
+    part(sign*1.42,1.6,-.38,.09,.12,.4,.04,cream);
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(.25,.065,10,24), material(0xffbf57,.32));
+    bezel.position.set(sign*1.05,1.28,2.09);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(.238,24,16), material(0xfff7d9,.22));
+    lamp.scale.z = .55;
+    lamp.position.copy(bezel.position);
+    body.add(bezel,lamp);
+    part(sign*1.03,1.32,-2.02,.55,.49,.25,.12,0x991228);
+    part(sign*1.03,1.35,-2.14,.41,.27,.12,.06,0xff9943);
+    part(sign*.76,3,-.28,.12,.18,1.64,.06,0x793936);
   }
-  const rim = roundedMesh([2.87,.16,2.38],0x257af4,.07);
-  rim.position.y = .66;
-  bed.add(rim);
-  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1,32),
-    new THREE.MeshBasicMaterial({color:0x102038,transparent:true,opacity:.25,depthWrite:false}));
-  shadow.rotation.x = -Math.PI/2;
-  shadow.scale.set(1.7,2.55,1);
-  shadow.position.y = .13;
-  group.add(shadow);
-  const bedInset = roundedMesh([2.3, 0.64, 1.78], 0x08356e, 0.18);
-  bedInset.position.set(0, 0.46, -0.04);
-  bed.add(bedInset);
-
-  const bumper = roundedMesh([2.54, 0.3, 0.3], 0xffd673, 0.12);
-  bumper.position.set(0, 0.78, 2.12);
-  group.add(bumper);
-
-  const wheels = [wheel(-1.36, 1.25), wheel(1.36, 1.25), wheel(-1.36, -1.35), wheel(1.36, -1.35)];
-  wheels.forEach((item) => group.add(item));
-  const face = addFace(group, 1.93, 2.08, 0.88);
-
-  group.traverse((child) => {
-    if (child instanceof THREE.Mesh) child.castShadow = true;
-  });
-  return { group, wheels, ...face, expression: 'happy' };
+  part(0,1.29,-2.14,1.05,.43,.1,.05,cream);
+  for(let i=-1;i<=1;i++) part(i*.24,1.29,-2.2,.13,.21,.04,.02,0x17446a);
+  // A satchel with a loop, flap, front pocket and leather straps.
+  const bag = new THREE.Group();
+  bag.name = 'Satchel';
+  body.add(bag);
+  function leather(x:number,y:number,z:number,w:number,h:number,d:number,r:number,color:number) {
+    bag.add(part(x,y,z,w,h,d,r,color));
+  }
+  leather(0,4.16,-.27,.67,.39,.23,.11,0xce691a);
+  leather(0,3.61,-.25,1.82,1.21,1.32,.32,0xffae10);
+  leather(0,3.43,-.88,1.31,.6,.21,.1,0xf28a14);
+  leather(0,3.92,-.88,1.67,.57,.25,.12,0xffcf26);
+  for(const s of [-1,1]){
+    leather(s*.54,3.64,-1,.16,.71,.08,.04,0xac4819);
+    leather(s*.54,3.62,-1.05,.24,.21,.08,.035,cream);
+    leather(s*.54,3.58,.4,.16,.76,.12,.05,0xb65321);
+  }
+  leather(0,3.9,.43,1.56,.45,.17,.08,0xffc523);
+  leather(0,3.69,.53,.34,.26,.1,.048,cream);
+  const pupils:THREE.Mesh[] = [], eyebrows:THREE.Mesh[] = [];
+  for(const s of [-1,1]){
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(.21,24,16).scale(.93,1.34,.52),material(0x332034,.25));
+    pupil.position.set(s*.51,2.26,1.25);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(.063,12,8),material(0xffffff));
+    glint.position.set(.055,.115,.09);
+    pupil.add(glint);
+    body.add(pupil);
+    pupils.push(pupil);
+    const brow = part(s*.51,2.67,1.24,.36,.08,.08,.04,0x632d26);
+    brow.userData.baseY = brow.position.y;
+    eyebrows.push(brow);
+  }
+  const smile = new THREE.QuadraticBezierCurve3(new THREE.Vector3(-.39,.1,0),new THREE.Vector3(0,-.26,0),new THREE.Vector3(.39,.1,0));
+  const mouth = new THREE.Mesh(new THREE.TubeGeometry(smile,20,.056,10,false),material(0x521728));
+  mouth.position.set(0,1.14,2.16);
+  body.add(mouth);
+  const wheels = [-1,1].flatMap(side=>[wheel(side*1.38,1.25),wheel(side*1.38,-1.28)]);
+  group.add(...wheels);
+  const contact = new THREE.Mesh(new THREE.PlaneGeometry(4.9,6.2),new THREE.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:'varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying vec2 v; void main(){gl_FragColor=vec4(.12,.06,.12,.52*(1.-smoothstep(.22,.5,length(v-.5))));}'
+  }));
+  contact.rotation.x = -Math.PI/2;
+  contact.position.y = .117;
+  group.add(contact);
+  return {group,wheels,pupils,eyebrows,mouth,baseMouthY:1.14,expression:'happy'};
 }
 
 export function createPoppy(): VehicleRig {

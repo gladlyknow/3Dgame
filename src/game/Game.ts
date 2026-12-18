@@ -17,6 +17,7 @@ export class Game {
   private readonly input = new InputManager();
   private readonly audio = new AudioManager();
   private readonly campus = createCampus();
+  private readonly arch = this.campus.root.getObjectByName('Gate lintel')!;
   private readonly trail = createTrail(this.campus.root);
   private readonly chapter = new Chapter(this.audio);
   private readonly guide = document.querySelector<HTMLButtonElement>('#guide')!;
@@ -24,6 +25,12 @@ export class Game {
   private age = 0;
   private stopTime = 0;
   private readonly player = createEddy();
+  private readonly body = this.player.group.getObjectByName('Suspension')!;
+  private readonly bag = this.player.group.getObjectByName('Satchel')!;
+  private readonly sun = new THREE.DirectionalLight(0xffefd6, 2.9);
+  private readonly compact = matchMedia('(pointer:coarse)').matches || navigator.hardwareConcurrency <= 4;
+  private elapsed = 0;
+  private greeting = false;
   private readonly bus = createLongBus();
   private readonly raceCar = createRaceCar();
   private readonly poppy = createPoppy();
@@ -87,34 +94,46 @@ export class Game {
   }
 
   private setupRenderer(): void {
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 800 ? 1.5 : 2));
+
+
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.91;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   }
 
   private setupScene(): void {
-    this.scene.background = new THREE.Color(0x55bbfc);
-    this.scene.fog = new THREE.Fog(0xbce9ed, 78, 178);
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(210,32,16), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite:false,
+      vertexShader: 'varying float h; void main(){ h=normalize(position).y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `varying float h;
+        void main(){
+          gl_FragColor=vec4(mix(vec3(.8,.96,1.),vec3(.035,.59,.91),smoothstep(-.06,.37,h)),1.);
+          #include <colorspace_fragment>
+        }`
+    }));
+    this.camera.add(sky);
+    this.scene.add(this.camera);
+    this.scene.fog = new THREE.Fog(0xc7eff8, 45, 139);
     this.scene.add(this.campus.root);
 
-    const hemisphere = new THREE.HemisphereLight(0xeaffff, 0x7c9171, 1.65);
+    const hemisphere = new THREE.HemisphereLight(0xfffcff, 0xffdacf, 1.73);
     this.scene.add(hemisphere);
-    const sun = new THREE.DirectionalLight(0xfff1d2, 3.45);
+    const sun = this.sun;
     sun.position.set(-30, 46, -34);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -62;
-    sun.shadow.camera.right = 62;
-    sun.shadow.camera.top = 70;
-    sun.shadow.camera.bottom = -70;
+    sun.shadow.mapSize.setScalar(this.compact ? 1024 : 2048);
+    sun.shadow.camera.left = -40;
+    sun.shadow.camera.right = 40;
+    sun.shadow.camera.top = 42;
+    sun.shadow.camera.bottom = -42;
     sun.shadow.camera.near = 1;
     sun.shadow.camera.far = 145;
     sun.shadow.bias = -0.00015;
-    this.scene.add(sun);
+    sun.shadow.normalBias = .035;
+    sun.shadow.intensity = .79;
+    this.scene.add(sun,sun.target);
 
     const warmFill = new THREE.DirectionalLight(0xffc98d, 0.62);
     warmFill.position.set(26, 17, -15);
@@ -144,7 +163,10 @@ export class Game {
         this.player.group.position.copy(index ? point(index-1) : this.campus.tireCorner);
         this.heading = -Math.PI/2;
         this.visit(index);
-      } else this.episode.start();
+      } else {
+        this.episode.start();
+        this.greeting = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      }
       this.updateCamera(2, null);
       this.clock.getDelta();
     };
@@ -168,7 +190,17 @@ export class Game {
     if (!this.paused && !this.chapter.busy) {
       this.updateWorld(delta);
       if (this.playing) {
-        this.updateDriving(delta);
+        const speedBefore = this.speed;
+        const headingBefore = this.heading;
+        if (this.elapsed >= 2.6 || this.input.state.forward || this.input.state.back) this.greeting = false;
+        if (!this.greeting) this.updateDriving(delta);
+        const sway = THREE.MathUtils.clamp((this.heading-headingBefore)*this.speed,-.07,.07);
+        const tilt = THREE.MathUtils.clamp((speedBefore-this.speed)*.21,-.055,.065);
+        this.body.rotation.x = THREE.MathUtils.damp(this.body.rotation.x,tilt,7,delta);
+        this.body.rotation.z = THREE.MathUtils.damp(this.body.rotation.z,sway,6,delta);
+        this.body.position.y = .06 + .033*Math.sin(this.elapsed*8)*Math.min(1,Math.abs(this.speed)/3);
+        const blink = Math.min(1,Math.abs(this.elapsed%3.7-3.48)*10);
+        for(const eye of this.player.pupils) eye.scale.y = eye.scale.x*Math.max(.08,blink);
         if (this.chapter.active) this.updateTrail(delta);
         else this.episode.update(delta);
         this.updateCamera(delta, this.episode.cameraPose);
@@ -177,6 +209,8 @@ export class Game {
         this.updateIdle(delta);
       }
     }
+    // Keep the overhead sign out of the chase camera while it passes the gate.
+    this.arch.visible = Math.abs(this.camera.position.z+23)>3.7 || Math.abs(this.camera.position.x)>10;
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -214,7 +248,7 @@ export class Game {
     this.player.group.position.x = THREE.MathUtils.clamp(this.player.group.position.x, -35.5, 35.5);
     this.player.group.position.z = THREE.MathUtils.clamp(this.player.group.position.z, -84, 34.2);
     this.player.group.rotation.y = this.heading;
-    this.player.group.rotation.z = THREE.MathUtils.damp(this.player.group.rotation.z, steer * -0.045 * Math.min(absoluteSpeed, 2.5), 5, delta);
+
     this.player.group.position.y = THREE.MathUtils.damp(this.player.group.position.y, 0, 9, delta);
     animateWheels(this.player, distance);
   }
@@ -224,13 +258,27 @@ export class Game {
     let desiredTarget: THREE.Vector3;
     let desiredFov = 50;
 
+    if (this.greeting) {
+      const progress = THREE.MathUtils.smoothstep(this.elapsed, .8, 2.6);
+      const angle = THREE.MathUtils.lerp(-.63,-Math.PI,progress);
+      const radius = this.camera.aspect < .85 ? 13 : 9.6;
+      this.camera.position.copy(this.player.group.position).add(new THREE.Vector3(
+        Math.sin(angle)*Math.min(8,radius),4.1+progress*3,Math.cos(angle)*radius));
+      this.cameraLook.copy(this.player.group.position).add(new THREE.Vector3(0,1.92,progress*3));
+      this.camera.fov = this.camera.aspect < .85 ? 63 : 48;
+      this.camera.updateProjectionMatrix();
+      this.camera.lookAt(this.cameraLook);
+      return;
+    }
     if (cinematic) {
       desiredPosition = cinematic.position;
       desiredTarget = cinematic.target;
       desiredFov = cinematic.fov ?? 48;
     } else {
-      const offset = new THREE.Vector3(0, 5.1, -10.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.heading);
-      const lookAhead = new THREE.Vector3(Math.sin(this.heading) * 4.4, 1.55, Math.cos(this.heading) * 4.4);
+      const portrait = this.camera.aspect < .85;
+      desiredFov = (portrait ? 63 : 49) + Math.abs(this.speed)*.55;
+      const offset = new THREE.Vector3(0, portrait ? 8 : 7.2, portrait ? -12.5 : -12.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.heading);
+      const lookAhead = new THREE.Vector3(Math.sin(this.heading) * 4.6, 1.32, Math.cos(this.heading) * 4.6);
       desiredPosition = this.player.group.position.clone().add(offset);
       desiredTarget = this.player.group.position.clone().add(lookAhead);
     }
@@ -259,7 +307,15 @@ export class Game {
   }
 
   private updateWorld(delta: number): void {
+    this.elapsed += delta;
+    const pos = this.player.group.position;
+    this.sun.target.position.set(pos.x,0,pos.z);
+    this.sun.position.set(-34,51,-24).add(this.sun.target.position);
     this.campus.animated.forEach((object) => {
+      if (object.userData.pennant) {
+        object.rotation.x = Math.sin(this.elapsed*3.2+object.position.x*.66)*.29;
+        return;
+      }
       object.position.x += Number(object.userData.drift ?? 0.15) * delta;
       if (object.position.x > 58) object.position.x = -58;
     });
@@ -330,6 +386,7 @@ export class Game {
     this.trail.trail.visible = true;
     this.trail.marker.position.copy(this.chapter.target);
     this.trail.spare.visible = index === 6;
+    this.bag.visible = !this.trail.spare.visible;
     this.bus.group.visible = index >= 7;
     this.bus.group.rotation.y = -Math.PI/2;
     if (index === 7) this.bus.group.position.set(2,0,-6);
@@ -352,7 +409,7 @@ export class Game {
     const pos = this.player.group.position;
     const distance = pos.distanceTo(this.chapter.target);
     this.trail.pin.rotation.y += delta*1.6;
-    this.trail.spare.position.copy(pos).setY(2.75);
+    this.trail.spare.position.copy(pos).setY(3.43);
     if (i >= 8) {
       const bus = this.bus.group;
       const move = Math.min(5*delta, Math.max(0,bus.position.x - Math.max(-36,pos.x-10)));
@@ -393,6 +450,6 @@ export class Game {
 
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, width < 800 ? 1.5 : 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.compact ? 1.25 : 1.75));
   }
 }

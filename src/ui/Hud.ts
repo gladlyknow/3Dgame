@@ -39,6 +39,7 @@ export class Hud {
     required('#pauseButton').addEventListener('click', () => this.onPause());
     required('#resumeButton').addEventListener('click', () => this.onResume());
     required('#replayButton').addEventListener('click', () => this.onReplay());
+    required('#menuSound').addEventListener('click', () => this.soundButton.click());
     this.soundButton.addEventListener('click', () => this.setSoundState(this.onSound()));
     this.choicePanel.querySelectorAll<HTMLButtonElement>('[data-choice]').forEach((button) => {
       button.addEventListener('click', () => this.onChoice(button.dataset.choice as StoryChoice));
@@ -107,7 +108,9 @@ export class Hud {
   }
 
   setSoundState(enabled: boolean): void {
-    this.soundButton.classList.toggle('muted', !enabled);
-    this.soundButton.setAttribute('aria-label', enabled ? '关闭声音' : '打开声音');
+    for (const button of [this.soundButton, required('#menuSound')]) {
+      button.classList.toggle('muted', !enabled);
+      button.setAttribute('aria-label', enabled ? '关闭声音' : '打开声音');
+    }
   }
 }
