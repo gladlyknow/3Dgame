@@ -22,7 +22,7 @@ export class AudioManager {
     if (!this.enabled || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'en-US';
+    utterance.lang = voice === 'zh' ? 'zh-CN' : 'en-US';
     utterance.rate = voice === 'poppy' ? 0.92 : 0.86;
     utterance.pitch = voice === 'poppy' ? 1.18 : 1.02;
     window.speechSynthesis.speak(utterance);

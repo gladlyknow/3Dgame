@@ -56,7 +56,7 @@ export class Hud {
   }
 
   setObjective(copy: ObjectiveCopy): void {
-    this.chapter.textContent = `FIRST DAY · ${String(copy.step).padStart(2, '0')} / 06`;
+    this.chapter.textContent = `01 / 05　入校 · ${String(copy.step).padStart(2, '0')} / 06`;
     this.objectiveEn.textContent = copy.english;
     this.objectiveZh.textContent = copy.chinese;
     this.direction.classList.toggle('hidden', !copy.target);
@@ -66,7 +66,7 @@ export class Hud {
   }
 
   setDirection(radians: number, distance: number): void {
-    this.direction.style.transform = `rotate(${radians}rad)`;
+    this.direction.style.transform = `rotate(${-radians}rad)`;
     this.direction.style.opacity = distance < 4 ? '0.28' : '1';
   }
 

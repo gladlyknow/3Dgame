@@ -225,7 +225,7 @@ export class Episode01 {
 
   private updateCorner(playerPosition: THREE.Vector3): void {
     const distance = playerPosition.distanceTo(this.runtime.campus.tireCorner);
-    if (distance < 10) this.runtime.setSpeedLimit(1.35, true);
+    this.runtime.setSpeedLimit(distance < 10 ? 1.35 : null, true);
     if (distance >= 4.6 || Math.abs(this.runtime.getSpeed()) >= 0.55) return;
     this.runtime.setSpeedLimit(0);
     this.runtime.setDrivingLocked(true);

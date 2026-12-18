@@ -4,12 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#a8e4f4" />
-    <meta name="description" content="Tire Town School 第一集互动 3D 学习 Demo" />
-    <title>Tire Town School · Eddy's First Day</title>
+    <meta name="description" content="Tire Town School 第一章互动 3D 学习 Demo" />
+    <title>Tire Town School · 我的第一所学校</title>
   </head>
   <body>
     <main id="app">
-      <canvas id="game" aria-label="Tire Town School 第一集 3D 游戏画面"></canvas>
+      <canvas id="game" aria-label="Tire Town School 第一章 3D 游戏画面"></canvas>
 
       <div id="gameHud" class="game-hud" aria-hidden="true">
         <section class="objective-card" aria-live="polite">
@@ -56,23 +56,24 @@
           </div>
         </div>
 
-        <div class="keyboard-help"><kbd>WASD</kbd><span>驾驶</span><kbd>SPACE</kbd><span>鸣笛</span></div>
+        <button id="guide" type="button">自动领路</button><div class="keyboard-help"><kbd>WASD</kbd><span>驾驶</span><kbd>SPACE</kbd><span>鸣笛</span></div>
       </div>
 
       <section id="introScreen" class="intro-screen">
         <div class="intro-shade"></div>
         <article class="intro-card">
-          <div class="episode-kicker"><span>INTERACTIVE STORY</span><b>EPISODE 01</b></div>
-          <h1>Eddy’s<br /><em>First Day</em></h1>
-          <p class="intro-cn">艾迪的第一天</p>
-          <p class="intro-copy">第一次来到轮胎镇学校。慢慢开、仔细看，再勇敢地向新朋友问好。</p>
-          <div class="learning-preview" aria-label="本集学习内容">
-            <span>HELLO</span><span>SCHOOL</span><span>FAST · SLOW</span>
-          </div>
+          <div class="episode-kicker"><span>TIRE TOWN SCHOOL</span><b>CHAPTER 01</b></div>
+          <h1>我的第一所<br/><em>学校</em></h1>
+          <p class="intro-copy">开进校园，和朋友对鼓点、过弯道、送车轮，再跟校车去一次特别的郊游。</p>
+          <fieldset><legend>选择玩法</legend>
+            <label><input type="radio" name="age" checked><span>3–5 岁<small>自动领路</small></span></label>
+            <label><input type="radio" name="age"><span>6–8 岁<small>慢速驾驶</small></span></label>
+            <label><input type="radio" name="age"><span>9–10 岁<small>自主探索</small></span></label>
+          </fieldset>
           <button id="startButton" class="primary-button" type="button">
-            <span><b>开始第一天</b><small>START THE STORY</small></span><i>→</i>
+            <span><b>从校门出发</b><small>START THE STORY</small></span><i>→</i>
           </button>
-          <p class="parent-note">约 5–7 分钟 · 无失败惩罚 · 支持触屏</p>
+          <button id="resumeStory" hidden></button>
         </article>
         <div class="title-lockup"><i></i><span>TIRE TOWN</span><small>SCHOOL</small></div>
       </section>
@@ -90,7 +91,7 @@
         <article>
           <span>STORY PAUSED</span>
           <h2>休息一下</h2>
-          <p>准备好后，我们继续艾迪的第一天。</p>
+          <p>准备好后，我们继续校园之旅。</p>
           <button id="resumeButton" class="primary-button compact" type="button"><span><b>继续故事</b><small>KEEP DRIVING</small></span><i>→</i></button>
         </article>
       </section>
@@ -98,14 +99,21 @@
       <section id="completePanel" class="complete-panel" aria-hidden="true">
         <article>
           <div class="finish-mark"><span>✓</span></div>
-          <span class="choice-eyebrow">FIRST DAY COMPLETE</span>
-          <h2>You found a friend.</h2>
-          <p>艾迪学会了慢下来、注意安全，也勇敢地向新朋友打了招呼。</p>
-          <div class="word-recap"><span>SCHOOL</span><span>FAST</span><span>SLOW</span><span>HELLO</span></div>
-          <button id="replayButton" class="primary-button compact" type="button"><span><b>再玩一次</b><small>PLAY AGAIN</small></span><i>↻</i></button>
+          <span class="choice-eyebrow">CHAPTER 01 · 旅行手册</span>
+          <h2>校园里的五个发现</h2>
+          <p>和家人一起试试，能用自己的话讲出今天的发现吗？</p>
+          <ol class="recap">
+            <li>Hello · 第一次见面，你会怎样问好？</li>
+            <li>Rhythm · 一人领拍，一人回应，试着交换角色。</li>
+            <li>Slow · 画一条弯道，指出在哪里减速。</li>
+            <li>Wheel · 为什么轮轴装在圆心更平稳？</li>
+            <li>Reuse · 洗车水怎样才能再用一次？</li>
+          </ol>
+          <button id="replayButton" class="primary-button compact" type="button"><span><b>回到首页</b><small>HOME</small></span><i>↻</i></button>
         </article>
       </section>
 
+      <dialog aria-label="校园探索"></dialog>
       <div id="loadingScreen" class="loading-screen">
         <div class="loading-wheel"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <b>WELCOME TO TIRE TOWN</b><span>正在准备艾迪的第一天…</span>

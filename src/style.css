@@ -1060,3 +1060,50 @@ button:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+.intro-card h1 { font-size:clamp(32px,4vw,56px); line-height:1.12; letter-spacing:.01em }
+.intro-card, dialog, .complete-panel article { max-height:94dvh; overflow:auto; touch-action:pan-y }
+.intro-card fieldset { display:flex; gap:6px; padding:0; border:none; margin:18px 0 }
+.intro-card legend { font-size:13px; font-weight:bold; margin-bottom:8px }
+.intro-card label { flex:1; position:relative; cursor:pointer }
+.intro-card input { position:absolute; opacity:0 }
+.intro-card label span { display:block; padding:10px 0; border-radius:14px; background:#fffaf0; font-size:14px; text-align:center; font-weight:800 }
+.intro-card label small { display:block; margin-top:4px; font-weight:500 }
+.intro-card input:checked + span { background:var(--ink); color:white }
+.intro-card input:focus-visible + span { outline:3px solid #ed9856 }
+#resumeStory, #guide, dialog button { border:0; padding:12px 18px; min-height:46px; border-radius:18px; background:var(--ink); color:white; font-weight:bold; cursor:pointer }
+#resumeStory { width:100%; margin-top:10px }
+#guide { position:absolute; bottom:max(16px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); font-size:13px; white-space:nowrap; pointer-events:auto }
+.game-hud[aria-hidden=true], .modal-panel[aria-hidden=true], .complete-panel[aria-hidden=true], .choice-panel[aria-hidden=true] { visibility:hidden }
+.guided .touch-controls,.guided .keyboard-help { display:none }
+dialog { background:#fff7e5; color:var(--ink); width:min(460px,92vw); padding:clamp(20px,4vw,34px); border:0; border-radius:28px; box-shadow:0 16px 60px #10364c45 }
+dialog::backdrop { background:#0e35455c }
+dialog small { font-weight:800; color:#277774; letter-spacing:.1em }
+dialog h2 { margin:12px 0; font-size:clamp(21px,4vw,27px) }
+dialog p,.recap { line-height:1.75; text-align:left }
+dialog footer { display:flex; flex-wrap:wrap; gap:10px; margin-top:20px }
+dialog button { flex:auto; font-size:17px; min-height:56px }
+dialog button:last-child { background:#ffcf68; color:var(--ink) }
+.recap { font-size:14px; padding-left:20px }
+@media(max-width:760px), (max-height:540px) {
+  .intro-card { padding:18px 20px }
+  .intro-card h1 { font-size:30px }
+  .intro-card h1 br { display:none }
+  .intro-card fieldset { margin:10px 0 }
+  .intro-card legend { display:none }
+  #guide { font-size:11px; min-height:40px; padding:8px 10px }
+  .complete-panel article { padding:20px }
+}
+#app #guide { top:max(80px,calc(env(safe-area-inset-top) + 66px)); right:max(14px,env(safe-area-inset-right)); left:auto; bottom:auto; transform:none; padding:8px 12px; font-size:12px }
+@media(max-width:500px) {
+  #app #guide { top:112px }
+}
+.experiment { margin:12px auto; width:180px }
+.experiment i { display:block; width:32px; height:32px; background:var(--coral); margin:12px 0; border:3px solid var(--ink) }
+.experiment i:first-child { border-radius:50%; background:var(--teal) }
+.experiment i::before { content:""; display:block; width:5px; height:5px; margin:4px auto; background:white; border-radius:50% }
+.experiment button { width:100%; min-height:42px; font-size:14px }
+@media(max-width:760px) and (orientation:portrait) {
+  .intro-card { top:auto; bottom:3dvh; max-height:58dvh; left:50%; transform:translateX(-50%) }
+  .intro-copy { display:block }
+}

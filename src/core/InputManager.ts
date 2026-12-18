@@ -53,6 +53,7 @@ export class InputManager {
   }
 
   private onKey(event: KeyboardEvent, pressed: boolean): void {
+    if (pressed && document.querySelector("dialog[open]")) return;
     if (event.code === 'Space') {
       event.preventDefault();
       if (pressed && !event.repeat) this.onHorn();

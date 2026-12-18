@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { AudioManager } from '../core/AudioManager';
 import { InputManager } from '../core/InputManager';
 import type { CameraPose } from '../core/types';
-import { createCampus } from '../world/Campus';
+import { Chapter, starts, stops, stories, point } from '../episodes/Chapter';
+import { createTrail, createCampus } from '../world/Campus';
 import { animateWheels, createEddy, createLongBus, createPoppy, createRaceCar } from '../characters/Vehicles';
 import { Episode01 } from '../episodes/episode01/Episode01';
 import { Hud } from '../ui/Hud';
@@ -16,6 +17,12 @@ export class Game {
   private readonly input = new InputManager();
   private readonly audio = new AudioManager();
   private readonly campus = createCampus();
+  private readonly trail = createTrail(this.campus.root);
+  private readonly chapter = new Chapter(this.audio);
+  private readonly guide = document.querySelector<HTMLButtonElement>('#guide')!;
+  private guided = true;
+  private age = 0;
+  private stopTime = 0;
   private readonly player = createEddy();
   private readonly bus = createLongBus();
   private readonly raceCar = createRaceCar();
@@ -62,7 +69,7 @@ export class Game {
       addCameraBump: (amount) => {
         this.cameraBump = Math.max(this.cameraBump, amount);
       },
-      onComplete: () => this.complete(),
+      onComplete: () => this.visit(0),
     });
 
     this.bindUI();
@@ -71,7 +78,8 @@ export class Game {
       if (document.hidden && this.playing && !this.paused) this.setPaused(true);
     });
     this.resize();
-    this.camera.position.set(-9, 5.4, -79);
+    this.camera.position.set(-7.7, 5.95, -64.7);
+    this.cameraLook.set(0,1.65,-71.4);
     this.camera.lookAt(this.cameraLook);
     this.renderer.setAnimationLoop(() => this.frame());
     this.hud.setSoundState(this.audio.enabled);
@@ -114,20 +122,41 @@ export class Game {
   }
 
   private bindUI(): void {
-    this.hud.onStart = () => {
+    const ages = document.querySelectorAll<HTMLInputElement>('[name=age]');
+    const resume = document.querySelector<HTMLButtonElement>('#resumeStory')!;
+    const refresh = () => {
+      this.age = [...ages].findIndex(input => input.checked);
+      const saved = this.saved();
+      resume.hidden = saved < 1;
+      resume.textContent = saved === 5 ? '回看旅行手册' : '继续 · ' + stories[saved];
+    };
+    ages.forEach(input => input.onchange = refresh);
+    refresh();
+    this.guide.onclick = () => this.setGuide(!this.guided);
+    const begin = (saved: number) => {
+      this.setGuide(this.age === 0);
       this.audio.unlock();
       this.playing = true;
+      this.camera.clearViewOffset();
       this.hud.begin();
-      this.episode.start();
+      if (saved === 5) this.complete();
+      else if (saved > 0) {
+        const index = starts[saved-1];
+        this.player.group.position.copy(index ? point(index-1) : this.campus.tireCorner);
+        this.heading = -Math.PI/2;
+        this.visit(index);
+      } else this.episode.start();
       this.clock.getDelta();
     };
+    this.hud.onStart = () => begin(0);
+    resume.onclick = () => begin(this.saved());
     this.hud.onPause = () => this.setPaused(true);
     this.hud.onResume = () => this.setPaused(false);
     this.hud.onSound = () => this.audio.toggle();
     this.hud.onChoice = (choice) => this.episode.choose(choice);
     this.hud.onReplay = () => window.location.reload();
     this.input.onHorn = () => {
-      if (!this.playing || this.paused) return;
+      if (!this.playing || this.paused || this.chapter.busy) return;
       this.audio.cue('honk');
       this.player.group.position.y = 0.05;
     };
@@ -135,11 +164,12 @@ export class Game {
 
   private frame(): void {
     const delta = Math.min(this.clock.getDelta(), 0.034);
-    if (!this.paused) {
+    if (!this.paused && !this.chapter.busy) {
       this.updateWorld(delta);
       if (this.playing) {
         this.updateDriving(delta);
-        this.episode.update(delta);
+        if (this.chapter.active) this.updateTrail(delta);
+        else this.episode.update(delta);
         this.updateCamera(delta, this.episode.cameraPose);
         this.updateDirection();
       } else {
@@ -150,6 +180,10 @@ export class Game {
   }
 
   private updateDriving(delta: number): void {
+    if (this.guided && !this.drivingLocked) {
+      this.follow(delta);
+      return;
+    }
     const controls = this.input.state;
     const absoluteSpeed = Math.abs(this.speed);
     if (this.drivingLocked) {
@@ -163,7 +197,7 @@ export class Game {
       this.speed = THREE.MathUtils.damp(this.speed, 0, 1.35, delta);
     }
 
-    const maximum = this.speedLimit ?? 7.4;
+    const maximum = this.speedLimit ?? [4.5, 5.8, 7.4][this.age];
     if (this.speed > maximum) this.speed = Math.max(maximum, this.speed - 12.5 * delta);
     this.speed = THREE.MathUtils.clamp(this.speed, -2.5, 7.4);
     if (Math.abs(this.speed) < 0.015) this.speed = 0;
@@ -231,7 +265,7 @@ export class Game {
   }
 
   private updateDirection(): void {
-    const target = this.episode.target;
+    const target = this.chapter.active ? this.chapter.target : this.episode.target;
     if (!target) return;
     const offset = target.clone().sub(this.player.group.position);
     const worldAngle = Math.atan2(offset.x, offset.z);
@@ -253,7 +287,98 @@ export class Game {
     if (!paused) this.clock.getDelta();
   }
 
+  private saved() {
+    const value = Number(localStorage.getItem('campus-1-' + this.age));
+    return Number.isInteger(value) && value >= 0 && value <= 5 ? value : 0;
+  }
+
+  private setGuide(enabled: boolean) {
+    this.guided = enabled;
+    this.guide.textContent = enabled ? '自动领路 · 切换手动' : '手动驾驶 · 开启领路';
+    this.hud.app.classList.toggle('guided', enabled);
+    this.input.reset();
+  }
+
+  private follow(delta: number) {
+    const pos = this.player.group.position;
+    let target = this.chapter.active ? this.chapter.target : this.episode.target;
+    if (!this.chapter.active && this.episode.phase === 'arrival') {
+      target = pos.z < -55 ? new THREE.Vector3(-4,0,-52) :
+        pos.z < -41 ? new THREE.Vector3(-6,0,-38) : new THREE.Vector3(-2,0,-23);
+    }
+    if (!target) { this.speed = 0; return; }
+    const offset = target.clone().sub(pos);
+    const angle = Math.atan2(offset.x,offset.z) - this.heading;
+    const turn = Math.atan2(Math.sin(angle),Math.cos(angle));
+    this.heading += THREE.MathUtils.clamp(turn,-2*delta,2*delta);
+    const cruise = Math.min(this.speedLimit ?? 5.8, offset.length()*1.8);
+    this.speed = THREE.MathUtils.damp(this.speed, Math.abs(turn) > .4 ? 0 : cruise, 6, delta);
+    if (offset.length() < .32 || Math.abs(turn) > .85) this.speed = 0;
+    const distance = this.speed*delta;
+    pos.x += Math.sin(this.heading)*distance;
+    pos.z += Math.cos(this.heading)*distance;
+    this.player.group.rotation.set(0,this.heading,0);
+    animateWheels(this.player,distance);
+  }
+
+  private visit(index: number) {
+    if (index === stops.length) { this.complete(); return; }
+    this.chapter.start(index,this.age,() => this.visit(index+1));
+    const story = this.chapter.story;
+    localStorage.setItem('campus-1-' + this.age, String(Math.max(story,this.saved())));
+    this.trail.trail.visible = true;
+    this.trail.marker.position.copy(this.chapter.target);
+    this.trail.spare.visible = index === 6;
+    this.bus.group.visible = index >= 7;
+    this.bus.group.rotation.y = -Math.PI/2;
+    if (index === 7) this.bus.group.position.set(2,0,-6);
+    this.poppy.group.visible = true;
+    this.poppy.group.position.set(17,0,27);
+    this.raceCar.group.visible = index >= 5;
+    this.raceCar.group.position.set(26,0,4);
+    this.raceCar.wheels[0].visible = index >= 7;
+    this.drivingLocked = false;
+    this.stopTime = 0;
+    this.setSpeedLimit(null);
+    const [,,english,chinese] = stops[index];
+    this.hud.setObjective({step:story+1,english,chinese,target:this.chapter.target});
+    document.querySelector('#chapterLabel')!.textContent = '0' + (story+1) + ' / 05　' + stories[story];
+    this.audio.speak(this.age === 0 ? chinese : english, this.age === 0 ? 'zh' : 'character');
+  }
+
+  private updateTrail(delta: number) {
+    const i = this.chapter.current;
+    const pos = this.player.group.position;
+    const distance = pos.distanceTo(this.chapter.target);
+    this.trail.pin.rotation.y += delta*1.6;
+    this.trail.spare.position.copy(pos).setY(2.75);
+    if (i >= 8) {
+      const bus = this.bus.group;
+      const move = Math.min(5*delta, Math.max(0,bus.position.x - Math.max(-36,pos.x-10)));
+      bus.position.x -= move;
+      animateWheels(this.bus,move);
+    }
+    const braking = i === 7 && distance < 2.4;
+    const corner = (i === 2 || i === 3) && distance < 8;
+    this.setSpeedLimit(braking ? 0 : corner ? 2 : i >= 8 ? 4 : null, true);
+    if (distance > 2.4) { this.stopTime = 0; return; }
+    if (i === 7) {
+      if (Math.abs(this.speed) > .15) { this.stopTime = 0; return; }
+      this.stopTime += delta;
+      if (this.stopTime < 1) return;
+    }
+    if (corner && Math.abs(this.speed) > 2.15) return;
+    if (![1, 2, 3, 8].includes(i)) {
+      this.input.reset();
+      this.speed = 0;
+    }
+    this.audio.cue('notice');
+    this.chapter.arrive();
+  }
+
   private complete(): void {
+    localStorage.setItem('campus-1-' + this.age, '5');
+    this.playing = false;
     this.drivingLocked = true;
     this.input.reset();
     this.hud.complete();
@@ -264,6 +389,10 @@ export class Game {
     const width = window.innerWidth;
     const height = window.innerHeight;
     this.camera.aspect = width / height;
+    if (!this.playing) {
+      const narrow = width <= 760 && height > width;
+      this.camera.setViewOffset(width,height,narrow ? 0 : -width*.22,narrow ? height*.27 : 0,width,height);
+    }
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, width < 800 ? 1.5 : 2));

@@ -92,7 +92,7 @@ export function createEddy(): VehicleRig {
   bed.rotation.x = -0.08;
   group.add(bed);
   const bedInset = roundedMesh([2.3, 0.64, 1.78], 0x1c6f9c, 0.18);
-  bedInset.position.set(0, 2.05, -1.48);
+  bedInset.position.set(0, 0.38, -0.04);
   bed.add(bedInset);
 
   const bumper = roundedMesh([2.54, 0.3, 0.3], 0xffd673, 0.12);

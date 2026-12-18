@@ -309,3 +309,58 @@ export function createCampus(): CampusWorld {
     animated,
   };
 }
+
+export function createTrail(root: THREE.Group) {
+  const trail = new THREE.Group();
+  root.add(trail);
+  const gold = 0xffbc46, mint = 0x40bcac, cream = 0xfff0ca;
+  const block = (x:number, y:number, z:number, w:number, h:number, d:number, color:number) => {
+    const mesh = rounded([w,h,d], color, Math.min(w,h,d)*.18);
+    mesh.position.set(x,y,z);
+    trail.add(mesh);
+    return mesh;
+  };
+  // 营地木琴、赛道旗、维修棚和洗车拱门
+  for (let i=0; i<7; i++) {
+    block(15-i, 1.7, 29, .86, 3-i*.26, .45, [mint,gold,COLORS.coral][i%3]);
+  }
+  block(12,.46,29,8,.7,1,cream);
+  for (const [x,z] of [[-4,18],[-22,18],[-26,3],[-8,2]]) {
+    for (const side of [-1,1]) {
+      block(x,.18,z+side*3.7,1,.3,1,gold);
+      block(x,1.5,z+side*3.7,.14,3,.14,cream);
+      block(x+.65,2.6,z+side*3.7,1.3,.88,.14,side===1?mint:COLORS.coral);
+    }
+  }
+  for (let i=0;i<8;i++) block(-8,.105,-1.5+i,.7,.03,.95,i%2?cream:COLORS.ink);
+  for (const x of [3,9]) block(x,2,8,.45,4,.45,cream);
+  block(6,4,8,7.5,.6,4,COLORS.coral);
+  trail.add(createTireStack(6,8,[COLORS.ink,gold,COLORS.ink]));
+  for (const z of [-10,-2]) {
+    block(-31,2.6,z,4,5,.9,mint);
+    for (let i=0;i<5;i++) block(-31,.7+i*.9,z+(z===-10?1:-1),3,.78,1.4,i%2?0x56bbe4:cream);
+  }
+  block(-31,5.3,-6,4.5,1.1,10,mint);
+  for (let i=0;i<5;i++) block(-31,4.3,-8+i,2.8,1, .8,0x86deed);
+  block(9,.1,-6,.55,.04,6,cream);
+  const stop = new THREE.Mesh(new THREE.CircleGeometry(1,8), matte(0xde4434));
+  stop.position.set(9,2.8,-10);
+  stop.rotation.y = Math.PI/2;
+  trail.add(stop);
+  block(8.9,1.3,-10,.13,2.6,.13,cream);
+  block(9.03,2.8,-10,.05,.24,1.4,cream);
+
+  const marker = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(2.25,2.52,64), new THREE.MeshBasicMaterial({color:gold}));
+  ring.rotation.x = -Math.PI/2;
+  ring.position.y = .16;
+  const pin = new THREE.Mesh(new THREE.OctahedronGeometry(.73), matte(gold));
+  pin.position.y = 3.5;
+  marker.add(ring,pin);
+  trail.add(marker);
+  const spare = new THREE.Mesh(new THREE.TorusGeometry(.62,.24,12,32), matte(COLORS.ink));
+  spare.rotation.x = Math.PI/2;
+  root.add(spare);
+  spare.visible = trail.visible = false;
+  return {trail, marker, pin, spare};
+}
