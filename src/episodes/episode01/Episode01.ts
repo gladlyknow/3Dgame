@@ -239,7 +239,7 @@ export class Episode01 {
   private updateEmotion(): void {
     const playerPosition = this.runtime.player.group.position;
     this.cameraPose = {
-      position: new THREE.Vector3(playerPosition.x - 6.8, 3.4, playerPosition.z - 5.8),
+      position: new THREE.Vector3(playerPosition.x + 6.8, 3.4, playerPosition.z + 5.8),
       target: new THREE.Vector3(playerPosition.x, 1.65, playerPosition.z + 0.4),
       fov: 45,
     };
@@ -256,12 +256,14 @@ export class Episode01 {
       poppy.position.x -= move;
       animateWheels(this.runtime.poppy, move);
       this.cameraPose = {
-        position: new THREE.Vector3(18.5, 5.2, 17.5),
-        target: new THREE.Vector3(27, 1.7, 24.5),
+        position: new THREE.Vector3(27, 5.4, 34.7),
+        target: new THREE.Vector3(27, .57, 24.5),
         fov: 48,
       };
       return;
     }
+    poppy.rotation.y=THREE.MathUtils.damp(poppy.rotation.y,-.61,4,delta);
+    if(this.cameraPose) this.cameraPose.fov=window.innerWidth<window.innerHeight ? 93 : 49;
     if (!this.greetingSpoken) {
       this.greetingSpoken = true;
       setExpression(this.runtime.poppy, 'happy');
@@ -277,9 +279,9 @@ export class Episode01 {
   private updateEnding(): void {
     const midpoint = new THREE.Vector3().addVectors(this.runtime.player.group.position, this.runtime.poppy.group.position).multiplyScalar(0.5);
     this.cameraPose = {
-      position: new THREE.Vector3(midpoint.x - 8.5, 5, midpoint.z - 7.5),
+      position: new THREE.Vector3(midpoint.x - 1, 4.8, midpoint.z + 9),
       target: midpoint.add(new THREE.Vector3(0, 1.8, 0)),
-      fov: 47,
+      fov: window.innerWidth<window.innerHeight ? 93 : 47,
     };
     if (this.elapsed < 4.3) return;
     this.enter('complete');

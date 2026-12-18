@@ -1,11 +1,14 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { surface, batchScenery } from './Finishes';
+import { createStations } from './Stations';
+import { plantGrove } from './Breeze';
 import type { CampusWorld } from '../core/types';
 
 const COLORS = {
-  grass: 0x95ce44,
+  grass: 0xb6e255,
   grassDark: 0x79b765,
-  road: 0x5389ac,
+  road: 0x659dc4,
   roadEdge: 0xd7ecdc,
   cream: 0xffe5ac,
   coral: 0xf87973,
@@ -55,7 +58,9 @@ function createRoadRibbon(curve: THREE.CatmullRomCurve3, width: number, color: T
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, matte(color, 0.93));
+  const mat=matte(color,.93);
+  mat.map=surface('asphalt',1,1);
+  const mesh = new THREE.Mesh(geometry,mat);
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -85,14 +90,7 @@ function createTree(x: number, z: number, scale = 1): THREE.Group {
   trunk.position.y = 1.6;
   trunk.castShadow = true;
   tree.add(trunk);
-  const crownMaterial = matte(Math.sin(x*12+z)>.53 ? 0xff9da6 : Math.cos(z)>0 ? 0x89c833 : 0x50ad45);
-  [[0, 4.1, 0], [-0.8, 3.7, 0.2], [0.72, 3.75, -0.12], [0.1, 4.62, -0.1]].forEach(([px, py, pz], index) => {
-    const crown = new THREE.Mesh(new THREE.SphereGeometry(index === 0 ? 1.55 : 1.18, 12, 10), crownMaterial);
-    crown.position.set(px, py, pz);
-    crown.scale.y = 1.04 + .31*Math.sin(x+z);
-    crown.castShadow = true;
-    tree.add(crown);
-  });
+  tree.name='Tree';
   return tree;
 }
 
@@ -100,7 +98,7 @@ function createCloud(x: number, y: number, z: number, scale: number): THREE.Grou
   const cloud = new THREE.Group();
   cloud.position.set(x, y, z);
   cloud.scale.setScalar(scale);
-  const cloudMaterial = new THREE.MeshStandardMaterial({ color: 0xf8ffff, roughness: 1, transparent: true, opacity: 0.82 });
+  const cloudMaterial = new THREE.MeshStandardMaterial({ color: 0xf8ffff, roughness: 1 });
   [[-1.3, 0, 0], [0, 0.4, 0], [1.25, 0, 0], [0.4, -0.1, 0.2]].forEach(([px, py, pz], index) => {
     const puff = new THREE.Mesh(new THREE.SphereGeometry(index === 1 ? 1.35 : 1.05, 16, 12), cloudMaterial);
     puff.position.set(px, py, pz);
@@ -221,7 +219,7 @@ function landscape(root:THREE.Group, road:THREE.CatmullRomCurve3) {
   }
   const fence = batch(new RoundedBoxGeometry(1,1,1,1,.15),240,true);
   const petals = batch(new THREE.IcosahedronGeometry(1,0),2520,false);
-  const shrubs = batch(new THREE.SphereGeometry(1,12,8),260,true);
+  const shrubs = batch(new THREE.SphereGeometry(1,10,7),260,true);
   for(let i=0;i<60;i++){
     const t = (i+.5)/78;
     const p = road.getPointAt(t);
@@ -324,7 +322,7 @@ function decorateApproach(root: THREE.Group, road: THREE.CatmullRomCurve3, anima
   for (let i=0;i<14;i++) {
     const home=new THREE.Group();
     home.position.set((i%2?1:-1)*(25+Math.cos(i)*4),0,i<8 ? -59+Math.floor(i/2)*13 : -76-Math.floor((i-8)/2)*13);
-    home.rotation.y=(i%2?1:-1)*.56 + (i<8 ? 0 : Math.PI);
+    home.rotation.y=(i%2?1:-1)*(i<8?.72:2.25);
     const wall=rounded([9,6,7],i%3?0xffdb94:0xfff4ca,.4);
     wall.position.y=3;
     const top=new THREE.Mesh(new THREE.ConeGeometry(7.5,4.2,4),matte(colors[i%4]));
@@ -337,7 +335,17 @@ function decorateApproach(root: THREE.Group, road: THREE.CatmullRomCurve3, anima
       window.position.set(x,3.3,-3.5);
       const sill=rounded([2,.25,.6],0xffffe7,.1);
       sill.position.set(x,2.3,-3.55);
-      home.add(window,sill);
+      const trim=rounded([1.93,2.29,.28],0xfffae6,.14);
+      trim.position.set(x,3.3,-3.44);
+      const mullion=rounded([.09,2,.1],0xfff7c9,.045);
+      mullion.position.set(x,3.3,-3.68);
+      home.add(window,sill,trim,mullion);
+      for(const sign of [-1,1]){
+        const side=window.clone();
+        side.rotation.y=Math.PI/2;
+        side.position.set(sign*4.5,3.3,x*.69);
+        home.add(side);
+      }
     }
     root.add(home);
   }
@@ -364,17 +372,19 @@ function decorateApproach(root: THREE.Group, road: THREE.CatmullRomCurve3, anima
   }
 }
 
-export function createCampus(): CampusWorld {
+export function createCampus(compact=false): CampusWorld {
   const root = new THREE.Group();
   root.name = 'Tire Town School campus';
   const animated: THREE.Object3D[] = [];
 
   const ground = plane(280, 280, COLORS.grass);
+  (ground.material as THREE.MeshStandardMaterial).map=surface('meadow',26,26);
   ground.position.y = -0.02;
   root.add(ground);
 
   // Keep the road and village going beyond the playable area for the opening orbit.
   const lane = plane(12,49,COLORS.road);
+  (lane.material as THREE.MeshStandardMaterial).map=surface('asphalt',1,6);
   lane.position.set(0,.08,-112.5);
   root.add(lane);
   const tunnel = rounded([18,17,3],0xffc477,1.45);
@@ -418,7 +428,8 @@ export function createCampus(): CampusWorld {
   ]);
   decorateApproach(root,approachCurve,animated);
   root.add(createRoadRibbon(approachCurve, 12, COLORS.road));
-  const parkingLot = plane(76, 48, 0x839da9);
+  const parkingLot = plane(76, 48, 0xadc0c6);
+  (parkingLot.material as THREE.MeshStandardMaterial).map=surface('paving',9.5,6);
   parkingLot.position.set(0, 0.05, 12);
   root.add(parkingLot);
 
@@ -514,7 +525,7 @@ export function createCampus(): CampusWorld {
   const quietPatch = plane(19, 16, 0x8fc373);
   quietPatch.position.set(26, 0.085, 23);
   root.add(quietPatch);
-  root.add(createTireStack(23, 25, [0xf0b64f, 0x62b9b0, 0xf87973]));
+  root.add(createTireStack(22, 29, [0xf0b64f, 0x62b9b0, 0xf87973]));
   root.add(createTireStack(29, 22, [0x7188d8, 0xf3cf70], 1.15));
   root.add(createTireStack(31, 28, [0xf87973, 0xffd66f, 0x62b9b0], 0.86));
   const bench = rounded([5.6, 0.45, 1.2], 0xb87a51, 0.2);
@@ -548,8 +559,10 @@ export function createCampus(): CampusWorld {
 
 
 
+  const breeze=plantGrove(root,approachCurve,compact);
+  batchScenery(root);
   return {
-    root,
+    breeze, root,
     schoolFocus: new THREE.Vector3(0, 5.5, 38),
     arrivalTarget: new THREE.Vector3(-2, 0, -26),
     crossingTarget: new THREE.Vector3(0, 0, -6),
@@ -561,35 +574,14 @@ export function createCampus(): CampusWorld {
 export function createTrail(root: THREE.Group) {
   const trail = new THREE.Group();
   root.add(trail);
-  const gold = 0xffbc46, mint = 0x40bcac, cream = 0xfff0ca;
+  const gold = 0xffbc46, cream = 0xfff0ca;
   const block = (x:number, y:number, z:number, w:number, h:number, d:number, color:number) => {
     const mesh = rounded([w,h,d], color, Math.min(w,h,d)*.18);
     mesh.position.set(x,y,z);
     trail.add(mesh);
     return mesh;
   };
-  // 营地木琴、赛道旗、维修棚和洗车拱门
-  for (let i=0; i<7; i++) {
-    block(15-i, 1.7, 29, .86, 3-i*.26, .45, [mint,gold,COLORS.coral][i%3]);
-  }
-  block(12,.46,29,8,.7,1,cream);
-  for (const [x,z] of [[-4,18],[-22,18],[-26,3],[-8,2]]) {
-    for (const side of [-1,1]) {
-      block(x,.18,z+side*3.7,1,.3,1,gold);
-      block(x,1.5,z+side*3.7,.14,3,.14,cream);
-      block(x+.65,2.6,z+side*3.7,1.3,.88,.14,side===1?mint:COLORS.coral);
-    }
-  }
-  for (let i=0;i<8;i++) block(-8,.105,-1.5+i,.7,.03,.95,i%2?cream:COLORS.ink);
-  for (const x of [3,9]) block(x,2,8,.45,4,.45,cream);
-  block(6,4,8,7.5,.6,4,COLORS.coral);
-  trail.add(createTireStack(6,8,[COLORS.ink,gold,COLORS.ink]));
-  for (const z of [-10,-2]) {
-    block(-31,2.6,z,4,5,.9,mint);
-    for (let i=0;i<5;i++) block(-31,.7+i*.9,z+(z===-10?1:-1),3,.78,1.4,i%2?0x56bbe4:cream);
-  }
-  block(-31,5.3,-6,4.5,1.1,10,mint);
-  for (let i=0;i<5;i++) block(-31,4.3,-8+i,2.8,1, .8,0x86deed);
+  const updateStations=createStations(trail);
   block(9,.1,-6,.55,.04,6,cream);
   const stop = new THREE.Mesh(new THREE.CircleGeometry(1,8), matte(0xde4434));
   stop.position.set(9,2.8,-10);
@@ -610,5 +602,5 @@ export function createTrail(root: THREE.Group) {
   spare.rotation.x = Math.PI/2;
   root.add(spare);
   spare.visible = trail.visible = false;
-  return {trail, marker, pin, spare};
+  return {trail, marker, pin, spare, updateStations};
 }

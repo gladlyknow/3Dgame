@@ -1,3 +1,4 @@
+import { answerLabel, bend, drumPad, lessonHeader, stamp, waterCycle } from '../ui/LessonArt';
 import { Vector3 } from 'three';
 import type { AudioManager } from '../core/AudioManager';
 
@@ -55,6 +56,7 @@ export class Chapter {
   get story() { return starts.filter(i => this.index >= i).length; }
 
   constructor(private audio: AudioManager) {
+    document.querySelectorAll('.recap li').forEach((item,i)=>item.insertAdjacentHTML('afterbegin',stamp(i)));
     this.dialog.oncancel = event => event.preventDefault();
   }
 
@@ -65,19 +67,23 @@ export class Chapter {
   }
 
   private panel(title: string, body: string, actions: [string, () => void][]) {
-    this.dialog.innerHTML = '<small></small><h2></h2><p aria-live="polite"></p><footer></footer>';
-    this.dialog.querySelector('small')!.textContent = '0' + (this.story + 1) + '   /   05　' + stories[this.story];
+    const heading='0'+(this.story+1)+'   /   05　'+stories[this.story];
+    this.dialog.dataset.story=String(this.story);
+    this.dialog.classList.remove('solved','question');
+    this.dialog.innerHTML=lessonHeader(this.story,heading)+'<h2></h2><p aria-live="polite"></p><footer></footer>';
     this.dialog.querySelector('h2')!.textContent = title;
     this.dialog.querySelector('p')!.textContent = body;
     for (const [label, run] of actions) {
       const button = document.createElement('button');
-      button.textContent = label;
+      answerLabel(button,label,this.index===0);
       button.onclick = run;
       this.dialog.querySelector('footer')!.append(button);
     }
     if (!this.busy) this.dialog.showModal();
-    this.dialog.querySelector('button')!.focus();
-    this.audio.speak([title, body, ...actions.map(a => a[0])].join('。'), 'zh');
+    this.dialog.querySelector('button')!.focus({preventScroll:true});
+    this.dialog.scrollTop=0;
+    const labels=Array.from(this.dialog.querySelectorAll('footer button'),b=>b.getAttribute('aria-label')??b.textContent);
+    this.audio.speak([title,body,...labels].join('。'),'zh');
   }
 
   private playBeat() {
@@ -85,8 +91,10 @@ export class Chapter {
     const beats = [[0, 500], [0, 320, 1040], [0, 320, 1040, 1360]][this.age];
     window.speechSynthesis?.cancel();
     const drum = this.dialog.querySelector('footer button:last-child')!;
-    this.beatTimers = beats.map(ms => window.setTimeout(() => {
-      this.audio.cue('honk');
+    const keys=this.dialog.querySelectorAll('.drummer span');
+    this.beatTimers = beats.map((ms,index) => window.setTimeout(() => {
+      this.audio.cue('beat');
+      keys[index*2].animate([{transform:'translateY(-8px)',filter:'brightness(1.35)'},{transform:'none'}],260);
       drum.animate([{transform:'scale(1.12)', background:'#ffc857'}, {transform:'scale(1)'}], 240);
     }, ms));
   }
@@ -115,7 +123,9 @@ export class Chapter {
     const [prompt, a, b, correct, hint] = questions[this.age];
     const choose = (answer: number) => {
       if (answer !== correct) {
-        this.dialog.querySelector('p')!.textContent = hint;
+        const feedback=this.dialog.querySelector('p')!;
+        feedback.textContent=hint;
+        feedback.classList.add('retry');
         this.audio.speak(hint, 'zh');
         return;
       }
@@ -128,10 +138,16 @@ export class Chapter {
           this.next();
         }],
       ]);
+      this.dialog.classList.add('solved');
+      if(questions===water)this.dialog.querySelector('h2')!.insertAdjacentHTML('afterend',waterCycle());
     };
     const actions: [string, () => void][] = [[a, () => choose(0)], [b, () => choose(1)]];
     if (questions === rhythms) actions.push(['听鼓点', () => this.playBeat()]);
     this.panel(prompt, questions === rhythms ? '点「听鼓点」，看着亮起的按钮跟着拍手。' : '', actions);
+    this.dialog.classList.add('question');
+    const heading=this.dialog.querySelector('h2')!;
+    if(questions===rhythms) heading.insertAdjacentHTML('afterend',drumPad());
+    if(questions===turns&&!matchMedia('(prefers-reduced-motion: reduce)').matches)heading.insertAdjacentHTML('afterend',bend());
     if (questions === wheels) this.experiment();
   }
 

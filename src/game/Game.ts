@@ -3,6 +3,7 @@ import { AudioManager } from '../core/AudioManager';
 import { InputManager } from '../core/InputManager';
 import type { CameraPose } from '../core/types';
 import { Chapter, starts, stops, stories, point } from '../episodes/Chapter';
+import { skyReflection } from '../world/Finishes';
 import { createTrail, createCampus } from '../world/Campus';
 import { animateWheels, createEddy, createLongBus, createPoppy, createRaceCar } from '../characters/Vehicles';
 import { Episode01 } from '../episodes/episode01/Episode01';
@@ -16,7 +17,8 @@ export class Game {
   private readonly hud = new Hud();
   private readonly input = new InputManager();
   private readonly audio = new AudioManager();
-  private readonly campus = createCampus();
+  private readonly compact = matchMedia('(pointer:coarse)').matches || navigator.hardwareConcurrency <= 4;
+  private readonly campus = createCampus(this.compact);
   private readonly arch = this.campus.root.getObjectByName('Gate lintel')!;
   private readonly trail = createTrail(this.campus.root);
   private readonly chapter = new Chapter(this.audio);
@@ -28,7 +30,7 @@ export class Game {
   private readonly body = this.player.group.getObjectByName('Suspension')!;
   private readonly bag = this.player.group.getObjectByName('Satchel')!;
   private readonly sun = new THREE.DirectionalLight(0xffefd6, 2.9);
-  private readonly compact = matchMedia('(pointer:coarse)').matches || navigator.hardwareConcurrency <= 4;
+  private readonly reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   private elapsed = 0;
   private greeting = false;
   private readonly bus = createLongBus();
@@ -94,8 +96,6 @@ export class Game {
   }
 
   private setupRenderer(): void {
-
-
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -115,10 +115,19 @@ export class Game {
     }));
     this.camera.add(sky);
     this.scene.add(this.camera);
-    this.scene.fog = new THREE.Fog(0xc7eff8, 45, 139);
+    this.scene.fog = new THREE.Fog(0xfff3df, 39, 164);
     this.scene.add(this.campus.root);
+    const reflection=skyReflection();
+    for(const rig of [this.player,this.poppy,this.bus,this.raceCar]){
+      rig.group.traverse(m=>{
+        if(m instanceof THREE.Mesh && m.material instanceof THREE.MeshStandardMaterial && m.material.roughness<.7){
+          m.material.envMap=reflection;
+          m.material.envMapIntensity=.46;
+        }
+      });
+    }
 
-    const hemisphere = new THREE.HemisphereLight(0xfffcff, 0xffdacf, 1.73);
+    const hemisphere = new THREE.HemisphereLight(0xfffcff, 0xffdacf, 1.48);
     this.scene.add(hemisphere);
     const sun = this.sun;
     sun.position.set(-30, 46, -34);
@@ -132,7 +141,7 @@ export class Game {
     sun.shadow.camera.far = 145;
     sun.shadow.bias = -0.00015;
     sun.shadow.normalBias = .035;
-    sun.shadow.intensity = .79;
+    sun.shadow.intensity = .68;
     this.scene.add(sun,sun.target);
 
     const warmFill = new THREE.DirectionalLight(0xffc98d, 0.62);
@@ -165,7 +174,7 @@ export class Game {
         this.visit(index);
       } else {
         this.episode.start();
-        this.greeting = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.greeting = !this.reduceMotion.matches;
       }
       this.updateCamera(2, null);
       this.clock.getDelta();
@@ -200,7 +209,12 @@ export class Game {
         this.body.rotation.z = THREE.MathUtils.damp(this.body.rotation.z,sway,6,delta);
         this.body.position.y = .06 + .033*Math.sin(this.elapsed*8)*Math.min(1,Math.abs(this.speed)/3);
         const blink = Math.min(1,Math.abs(this.elapsed%3.7-3.48)*10);
-        for(const eye of this.player.pupils) eye.scale.y = eye.scale.x*Math.max(.08,blink);
+        for(const eye of this.player.pupils) eye.scale.y=eye.scale.x*Math.max(.08,blink);
+        for(const [index,rig] of [this.poppy,this.raceCar,this.bus].entries()){
+          if(!rig.group.visible) continue;
+          const blinkOffset=(this.elapsed+index*.72)%4.5;
+          for(const eye of rig.pupils)eye.scale.y=eye.scale.x*THREE.MathUtils.clamp(Math.abs(blinkOffset-2.2)*10,.08,1);
+        }
         if (this.chapter.active) this.updateTrail(delta);
         else this.episode.update(delta);
         this.updateCamera(delta, this.episode.cameraPose);
@@ -287,6 +301,7 @@ export class Game {
     this.camera.position.lerp(desiredPosition, cameraEase);
     this.cameraLook.lerp(desiredTarget, cameraEase);
     this.cameraBump = THREE.MathUtils.damp(this.cameraBump, 0, 5.5, delta);
+    if(this.reduceMotion.matches)this.cameraBump=0;
     if (this.cameraBump > 0.008) {
       this.camera.position.x += Math.sin(performance.now() * 0.034) * this.cameraBump;
       this.camera.position.y += Math.cos(performance.now() * 0.029) * this.cameraBump * 0.45;
@@ -308,9 +323,11 @@ export class Game {
 
   private updateWorld(delta: number): void {
     this.elapsed += delta;
+    if(!this.reduceMotion.matches) this.campus.breeze(this.elapsed);
     const pos = this.player.group.position;
     this.sun.target.position.set(pos.x,0,pos.z);
     this.sun.position.set(-34,51,-24).add(this.sun.target.position);
+    if(this.reduceMotion.matches) return;
     this.campus.animated.forEach((object) => {
       if (object.userData.pennant) {
         object.rotation.x = Math.sin(this.elapsed*3.2+object.position.x*.66)*.29;
@@ -391,7 +408,8 @@ export class Game {
     this.bus.group.rotation.y = -Math.PI/2;
     if (index === 7) this.bus.group.position.set(2,0,-6);
     this.poppy.group.visible = true;
-    this.poppy.group.position.set(17,0,27);
+    this.poppy.group.position.set(17,0,30);
+    this.poppy.group.rotation.y=-2.73;
     this.raceCar.group.visible = index >= 5;
     this.raceCar.group.position.set(26,0,4);
     this.raceCar.wheels[0].visible = index >= 7;
@@ -408,7 +426,10 @@ export class Game {
     const i = this.chapter.current;
     const pos = this.player.group.position;
     const distance = pos.distanceTo(this.chapter.target);
-    this.trail.pin.rotation.y += delta*1.6;
+    const time=this.reduceMotion.matches ? 0 : this.elapsed;
+    this.trail.updateStations(time,this.camera.position,pos);
+    this.trail.pin.rotation.y=time*1.6;
+    this.trail.pin.position.y=3.6+.22*Math.sin(time*3);
     this.trail.spare.position.copy(pos).setY(3.43);
     if (i >= 8) {
       const bus = this.bus.group;

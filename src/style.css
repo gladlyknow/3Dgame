@@ -1141,16 +1141,6 @@ dialog button:last-child,.choice-buttons button:hover {
 }
 .recap {list-style:none;padding:0;counter-reset:stop}
 .recap li {display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px dashed #e4cfac}
-.recap li::before {
-  counter-increment:stop;
-  content:counter(stop);
-  background:#ffda50;
-  border-radius:50%;
-  flex:0 0 26px;
-  text-align:center;
-  font-weight:bold;
-  line-height:26px;
-}
 @media (pointer:coarse) {
   .steering-controls button,.pedal-controls button {
     border:3px solid white;
@@ -1183,3 +1173,103 @@ dialog button:last-child,.choice-buttons button:hover {
   .speaker-badge {display:none}
   .choice-panel,.modal-panel article {max-height:90dvh;overflow:auto;touch-action:pan-y}
 }
+
+/* Activity cards and the five travel stamps */
+.stamp {
+  display:block;
+  padding:5px;
+  width:54px;
+  flex:none;
+  background:#fff;
+  border-radius:50%;
+  border:3px solid var(--accent,#ffbf38);
+  box-shadow:0 3px #14375f21;
+}
+.recap .stamp {width:38px;padding:3px;border-width:2px}
+.recap li:nth-child(2),dialog[data-story="1"] {--accent:#f65974}
+.recap li:nth-child(3),dialog[data-story="2"] {--accent:#3d8de7}
+.recap li:nth-child(4),dialog[data-story="3"] {--accent:#ff943c}
+.recap li:nth-child(5),dialog[data-story="4"] {--accent:#12bfb4}
+dialog[open] {width:min(480px,93vw);padding:clamp(17px,4vw,29px);outline:none}
+dialog::backdrop {background:#11335085;backdrop-filter:blur(4px)}
+dialog header {display:flex;align-items:center;gap:15px}
+dialog header small {font-size:14px;font-weight:900;letter-spacing:.08em}
+.route-progress {display:flex;gap:5px;margin-top:7px}
+.route-progress i {width:28px;height:6px;border-radius:5px;background:#d6e3e8}
+.route-progress i.filled {background:var(--accent)}
+dialog h2 {font-size:clamp(19px,4.8vw,25px);margin:22px 0 12px;line-height:1.4}
+dialog p {font-size:15px;margin:8px 0}
+dialog p:empty {display:none}
+dialog p.retry {border-radius:13px;background:#ffebbe;padding:8px 12px}
+dialog footer {margin-bottom:6px}
+dialog footer button {transition:transform .14s}
+dialog footer button:active {transform:translateY(3px)}
+dialog.question footer {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+dialog.question footer button:nth-child(-n+2) {
+  font-size:clamp(15px,3.7vw,18px);
+  padding:10px 6px;
+  background:white;
+  border:2px solid #9fd5ea;
+  box-shadow:0 4px #99c6d7;
+}
+dialog.question footer button:nth-child(3) {grid-column:1/-1}
+dialog.question footer button:hover {background:#fff1c2;border-color:var(--accent)}
+dialog.solved .stamp {animation:stamp-in .48s ease-out}
+@keyframes stamp-in {0%{transform:scale(1.8) rotate(-18deg);opacity:0}70%{transform:scale(.9) rotate(8deg)}}
+.drummer {
+  height:94px;
+  background:#d2eff9;
+  border-radius:18px;
+  display:flex;
+  gap:5px;
+  align-items:center;
+  padding:12px 13%;
+}
+.drummer span {
+  position:relative;
+  flex:1;
+  height:100%;
+  border-radius:9px;
+  background:#fc5257;
+  box-shadow:inset 0 -5px #62280026,0 3px #47778a38;
+}
+.drummer span::after {content:'';position:absolute;top:8px;left:calc(50% - 3px);width:6px;height:6px;border-radius:50%;background:#fff9}
+.drummer span:nth-child(2){height:93%;background:#ff9134}
+.drummer span:nth-child(3){height:86%;background:#ffcd28}
+.drummer span:nth-child(4){height:79%;background:#86ce42}
+.drummer span:nth-child(5){height:72%;background:#00bca1}
+.drummer span:nth-child(6){height:65%;background:#3484f8}
+.drummer span:nth-child(7){height:58%;background:#9156d8}
+.bend {display:block;width:100%}
+.water-cycle {display:flex;justify-content:space-evenly;gap:6px;background:#d7f2fa;padding:12px 5px;border-radius:18px;font-weight:bold;font-size:13px;text-align:center}
+.water-cycle div {width:32%;position:relative}
+.water-cycle div + div::before {content:'➜';position:absolute;left:-10px;top:14px;color:#1586c4}
+.water-cycle i {
+  display:block;
+  margin:0 auto 6px;
+  width:48px;height:40px;
+  border:3px solid white;
+  border-top:0;
+  background:linear-gradient(transparent 12%,#7dcff4 12% 78%,#c88846 78%);
+  border-radius:0 0 14px 14px;
+  animation:purify 3s ease-in-out infinite;
+}
+.water-cycle div:nth-child(2) i {background:linear-gradient(transparent 12%,#6cd2f7 12% 46%,#42899d 46% 60%,#22b7f0 60%);animation-delay:1s}
+.water-cycle div:nth-child(3) i {background:linear-gradient(transparent 12%,#22b7f0 12%);animation-delay:2s}
+@keyframes purify {0%,34%,100% {transform:none}17% {transform:translateY(-4px)}}
+@media(max-height:500px) {
+  dialog[open] {padding:13px 20px}
+  dialog h2 {margin:9px 0;font-size:19px}
+  dialog .stamp {width:38px}
+  dialog footer {margin-top:12px}
+  .drummer,.bend {height:64px}
+  .experiment {margin:5px auto}
+}
+.beat-cluster {display:inline-flex;gap:5px;vertical-align:middle}
+.beat-cluster + .beat-cluster {margin-left:clamp(12px,4vw,25px)}
+.beat-cluster i {border-radius:50%;background:#18496b;width:clamp(10px,3vw,16px);aspect-ratio:1}
+.round-answer,.square-answer {display:block;width:29px;height:29px;margin:auto;background:var(--coral);border:3px solid var(--ink)}
+.round-answer {border-radius:50%;background:var(--teal)}
+.experiment {position:relative;width:184px;padding:1px 12px 15px;background:linear-gradient(transparent 0 45px,#a0cdd5 45px 47px,transparent 47px 89px,#a0cdd5 89px 91px,transparent 91px)}
+.experiment button {display:block;margin-top:20px}
+.game-hud:has(~ .choice-panel.visible) :is(.subtitle-bar,.touch-controls,.keyboard-help,#guide) {visibility:hidden}

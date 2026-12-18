@@ -28,12 +28,13 @@ export class AudioManager {
     window.speechSynthesis.speak(utterance);
   }
 
-  cue(kind: 'success' | 'notice' | 'honk' | 'whoosh'): void {
+  cue(kind: 'success' | 'notice' | 'honk' | 'beat' | 'whoosh'): void {
     if (!this.enabled) return;
     this.unlock();
     if (!this.context) return;
     const now = this.context.currentTime;
     const notes = {
+      beat: [164],
       success: [523, 659, 784],
       notice: [392, 523],
       honk: [196, 165],
@@ -45,9 +46,10 @@ export class AudioManager {
       const gain = this.context!.createGain();
       oscillator.type = kind === 'honk' ? 'square' : 'sine';
       oscillator.frequency.setValueAtTime(frequency, now + index * 0.09);
+      if (kind === 'beat') oscillator.frequency.exponentialRampToValueAtTime(58,now+.14);
       if (kind === 'whoosh') oscillator.frequency.exponentialRampToValueAtTime(frequency * 0.62, now + 0.3);
       gain.gain.setValueAtTime(0.0001, now + index * 0.09);
-      gain.gain.exponentialRampToValueAtTime(kind === 'honk' ? 0.075 : 0.045, now + index * 0.09 + 0.015);
+      gain.gain.exponentialRampToValueAtTime(kind === 'beat' ? .18 : kind === 'honk' ? 0.075 : 0.045, now + index * 0.09 + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.09 + 0.2);
       oscillator.connect(gain).connect(this.context!.destination);
       oscillator.start(now + index * 0.09);

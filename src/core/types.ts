@@ -28,6 +28,7 @@ export interface CampusWorld {
   crossingTarget: THREE.Vector3;
   tireCorner: THREE.Vector3;
   animated: THREE.Object3D[];
+  breeze: (time:number) => void;
 }
 
 export interface CameraPose {
