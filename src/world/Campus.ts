@@ -3,9 +3,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import type { CampusWorld } from '../core/types';
 
 const COLORS = {
-  grass: 0x9bcd70,
+  grass: 0x7bb94a,
   grassDark: 0x79b765,
-  road: 0x58727b,
+  road: 0x425674,
   roadEdge: 0xd7ecdc,
   cream: 0xffe5ac,
   coral: 0xf87973,
@@ -72,7 +72,7 @@ function createPaintedArrow(position: THREE.Vector3, rotation = 0): THREE.Mesh {
   shape.closePath();
   const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshBasicMaterial({ color: 0xbfe9ed, transparent: true, opacity: 0.74 }));
   mesh.rotation.x = -Math.PI / 2;
-  mesh.rotation.z = rotation;
+  mesh.rotation.z = rotation + Math.PI;
   mesh.position.copy(position).setY(0.105);
   return mesh;
 }
@@ -81,7 +81,7 @@ function createTree(x: number, z: number, scale = 1): THREE.Group {
   const tree = new THREE.Group();
   tree.position.set(x, 0, z);
   tree.scale.setScalar(scale);
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.64, 3.2, 12), matte(0x936d50));
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.44, 3.2, 12), matte(0x936d50));
   trunk.position.y = 1.6;
   trunk.castShadow = true;
   tree.add(trunk);
@@ -176,6 +176,14 @@ function createSchool(): THREE.Group {
   hand.rotation.z = 0.35;
   school.add(hand);
 
+  const tower = rounded([8,5.6,8],0xffd587,.4);
+  tower.position.set(0,12,0);
+  const roofPeak = new THREE.Mesh(new THREE.ConeGeometry(7,5,4),matte(0xf24926));
+  roofPeak.rotation.y=Math.PI/4;
+  roofPeak.position.set(0,17,0);
+  clock.position.y += 3.4;
+  hand.position.y += 3.4;
+  school.add(tower,roofPeak);
   return school;
 }
 
@@ -204,6 +212,84 @@ function createLamp(x: number, z: number): THREE.Group {
   return lamp;
 }
 
+function decorateApproach(root: THREE.Group, road: THREE.CatmullRomCurve3) {
+  const colors = [0xff5944,0xffc630,0x1681ed,0x15bb9c];
+  const edge = new THREE.InstancedMesh(new THREE.BoxGeometry(.23,.038,1.24),matte(0xffedbc),96);
+  const pose = new THREE.Object3D();
+  for (let i=0;i<48;i++) {
+    const t=(i+.5)/48;
+    const center=road.getPointAt(t);
+    const tangent=road.getTangentAt(t);
+    const across=new THREE.Vector3(tangent.z,0,-tangent.x);
+    for (const side of [-1,1]) {
+      pose.position.copy(center).addScaledVector(across,side*5.76).setY(.1);
+      pose.rotation.y=Math.atan2(tangent.x,tangent.z);
+      pose.updateMatrix();
+      edge.setMatrixAt(i*2+(side+1)/2,pose.matrix);
+      if(i%6===2 && i<38) {
+        const p=center.clone().addScaledVector(across,side*(10+i%4));
+        root.add(createTree(p.x,p.z,1.35+i%3*.22));
+        const hedge=rounded([2.6,1.4,4],0x39a868,.65);
+        hedge.position.set(p.x-side*1.6,.52,p.z+1.6);
+        root.add(hedge);
+      }
+    }
+  }
+  root.add(edge);
+  const flowers=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.17,0),matte(0xffffff),288);
+  for(let i=0;i<288;i++) {
+    const t=(i+.5)/288;
+    const heading=road.getTangentAt(t);
+    const offset=(i%2?1:-1)*(6.9+.6*Math.cos(i*17));
+    pose.position.copy(road.getPointAt(t)).addScaledVector(new THREE.Vector3(heading.z,0,-heading.x),offset);
+    pose.position.y=.1+.08*Math.sin(i*3);
+    pose.scale.setScalar(.8+.4*Math.sin(i*13));
+    pose.updateMatrix();
+    flowers.setMatrixAt(i,pose.matrix);
+    flowers.setColorAt(i,new THREE.Color([0xffb400,0xffeeee,0xff5926,0xffd831,0x368b28][i%5]));
+  }
+  root.add(flowers);
+  for (let i=0;i<8;i++) {
+    const home=new THREE.Group();
+    home.position.set((i%2?1:-1)*(25+Math.cos(i)*4),0,-59+Math.floor(i/2)*13);
+    home.rotation.y=(i%2?1:-1)*.56;
+    const wall=rounded([9,6,7],i%3?0xffdb94:0xfff4ca,.4);
+    wall.position.y=3;
+    const top=new THREE.Mesh(new THREE.ConeGeometry(7.5,4.2,4),matte(colors[i%4]));
+    top.rotation.y=Math.PI/4;
+    top.position.y=8;
+    top.castShadow=true;
+    home.add(wall,top);
+    for(const x of [-2.7,0,2.7]) {
+      const window=rounded([1.6,2,.3],0x2883a9,.14);
+      window.position.set(x,3.3,-3.5);
+      const sill=rounded([2,.25,.6],0xffffe7,.1);
+      sill.position.set(x,2.3,-3.55);
+      home.add(window,sill);
+    }
+    root.add(home);
+  }
+
+  for(const [x,z] of [[-4,-53],[-5,-34]]) {
+    const cable:THREE.Vector3[]=[];
+    for(const side of [-1,1]) {
+      const post=rounded([.25,8,.25],0xffe5a4,.11);
+      post.position.set(x+side*8,4,z);
+      root.add(post);
+    }
+    for(let i=-8;i<=8;i++) {
+      const y=6.7+i*i*.019;
+      cable.push(new THREE.Vector3(x+i,y,z));
+      const flag=new THREE.Mesh(new THREE.ConeGeometry(.54,1.05,4),matte(colors[(i+8)%4]));
+      flag.scale.z=.08;
+      flag.rotation.z=Math.PI+i*.027;
+      flag.position.set(x+i,y-.48,z);
+      root.add(flag);
+    }
+    root.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cable),24,.036,5,false),matte(0x244265)));
+  }
+}
+
 export function createCampus(): CampusWorld {
   const root = new THREE.Group();
   root.name = 'Tire Town School campus';
@@ -221,6 +307,7 @@ export function createCampus(): CampusWorld {
     new THREE.Vector3(-2, 0, -24),
     new THREE.Vector3(0, 0, -12),
   ]);
+  decorateApproach(root,approachCurve);
   root.add(createRoadRibbon(approachCurve, 12, COLORS.road));
   const parkingLot = plane(76, 48, COLORS.road);
   parkingLot.position.set(0, 0.05, 12);

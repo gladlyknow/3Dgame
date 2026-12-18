@@ -91,17 +91,17 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 800 ? 1.5 : 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 0.91;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   }
 
   private setupScene(): void {
-    this.scene.background = new THREE.Color(0xa8e4f4);
+    this.scene.background = new THREE.Color(0x55bbfc);
     this.scene.fog = new THREE.Fog(0xbce9ed, 78, 178);
     this.scene.add(this.campus.root);
 
-    const hemisphere = new THREE.HemisphereLight(0xeaffff, 0x72a65f, 2.25);
+    const hemisphere = new THREE.HemisphereLight(0xeaffff, 0x7c9171, 1.65);
     this.scene.add(hemisphere);
     const sun = new THREE.DirectionalLight(0xfff1d2, 3.45);
     sun.position.set(-30, 46, -34);
@@ -137,7 +137,6 @@ export class Game {
       this.setGuide(this.age === 0);
       this.audio.unlock();
       this.playing = true;
-      this.camera.clearViewOffset();
       this.hud.begin();
       if (saved === 5) this.complete();
       else if (saved > 0) {
@@ -146,6 +145,7 @@ export class Game {
         this.heading = -Math.PI/2;
         this.visit(index);
       } else this.episode.start();
+      this.updateCamera(2, null);
       this.clock.getDelta();
     };
     this.hud.onStart = () => begin(0);
@@ -164,6 +164,7 @@ export class Game {
 
   private frame(): void {
     const delta = Math.min(this.clock.getDelta(), 0.034);
+    if (!this.hud.app.classList.contains('is-playing')) return;
     if (!this.paused && !this.chapter.busy) {
       this.updateWorld(delta);
       if (this.playing) {
@@ -228,7 +229,7 @@ export class Game {
       desiredTarget = cinematic.target;
       desiredFov = cinematic.fov ?? 48;
     } else {
-      const offset = new THREE.Vector3(0, 4.15, -8.8).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.heading);
+      const offset = new THREE.Vector3(0, 5.1, -10.2).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.heading);
       const lookAhead = new THREE.Vector3(Math.sin(this.heading) * 4.4, 1.55, Math.cos(this.heading) * 4.4);
       desiredPosition = this.player.group.position.clone().add(offset);
       desiredTarget = this.player.group.position.clone().add(lookAhead);
@@ -389,10 +390,7 @@ export class Game {
     const width = window.innerWidth;
     const height = window.innerHeight;
     this.camera.aspect = width / height;
-    if (!this.playing) {
-      const narrow = width <= 760 && height > width;
-      this.camera.setViewOffset(width,height,narrow ? 0 : -width*.22,narrow ? height*.27 : 0,width,height);
-    }
+
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, width < 800 ? 1.5 : 2));

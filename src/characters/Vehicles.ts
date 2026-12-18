@@ -87,12 +87,44 @@ export function createEddy(): VehicleRig {
   windscreen.position.set(0, 2.58, 2.07);
   group.add(windscreen);
 
-  const bed = roundedMesh([2.72, 1.26, 2.26], 0x238fc9, 0.25, 5);
+  const bed = roundedMesh([2.72, 1.26, 2.26], 0x0755d0, 0.25, 5);
   bed.position.set(0, 1.82, -1.32);
   bed.rotation.x = -0.08;
   group.add(bed);
-  const bedInset = roundedMesh([2.3, 0.64, 1.78], 0x1c6f9c, 0.18);
-  bedInset.position.set(0, 0.38, -0.04);
+  const beacon = new THREE.Mesh(new THREE.CapsuleGeometry(.22,.14,6,18),
+    new THREE.MeshStandardMaterial({color:0xff891c,emissive:0xd44000,roughness:.22}));
+  beacon.position.set(0,3.52,.85);
+  group.add(beacon);
+  const rear = roundedMesh([2.72,.31,.44],0xffad1c,.13);
+  rear.position.set(0,.8,-2.36);
+  group.add(rear);
+  for (const side of [-1,1]) {
+    const mirror = roundedMesh([.34,.62,.36],0x143054,.14);
+    mirror.position.set(side*1.42,2.36,1.37);
+    group.add(mirror);
+    const tail = roundedMesh([.44,.27,.14],0xff3227,.09);
+    tail.position.set(side*.96,1.33,-2.51);
+    group.add(tail);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(.22,16,12),material(0xffeb98,.2));
+    lamp.position.set(side*.98,1.39,2.01);
+    group.add(lamp);
+  }
+  for (let i=-2;i<=2;i++) {
+    const rib = roundedMesh([.14,.89,.13],0x197fde,.05);
+    rib.position.set(i*.48,.02,-1.14);
+    bed.add(rib);
+  }
+  const rim = roundedMesh([2.87,.16,2.38],0x257af4,.07);
+  rim.position.y = .66;
+  bed.add(rim);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1,32),
+    new THREE.MeshBasicMaterial({color:0x102038,transparent:true,opacity:.25,depthWrite:false}));
+  shadow.rotation.x = -Math.PI/2;
+  shadow.scale.set(1.7,2.55,1);
+  shadow.position.y = .13;
+  group.add(shadow);
+  const bedInset = roundedMesh([2.3, 0.64, 1.78], 0x08356e, 0.18);
+  bedInset.position.set(0, 0.46, -0.04);
   bed.add(bedInset);
 
   const bumper = roundedMesh([2.54, 0.3, 0.3], 0xffd673, 0.12);
